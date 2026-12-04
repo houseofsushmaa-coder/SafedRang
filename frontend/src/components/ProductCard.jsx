@@ -5,6 +5,7 @@ import { useCurrency } from "../context/CurrencyContext";
 import { useCart } from "../context/CartContext";
 import { trackEvent, toAnalyticsItem } from "../lib/tracking";
 import { productPath } from "../lib/seo";
+import { thumbUrl } from "../utils/imageUrls";
 import "./ProductCard.css";
 
 // `priority` cards (the first row) load their image eagerly; the rest lazily.
@@ -35,6 +36,7 @@ export default function ProductCard({ product, index, listName, priority = false
 
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
+  const [hasHovered, setHasHovered] = useState(false);
 
   // Smooth 1-second looping carousel on hover
   useEffect(() => {
@@ -74,20 +76,31 @@ export default function ProductCard({ product, index, listName, priority = false
       >
         <div
           className="image-wrapper"
-          onMouseEnter={() => setIsHovered(true)}
+          onMouseEnter={() => {
+            setIsHovered(true);
+            setHasHovered(true);
+          }}
           onMouseLeave={() => setIsHovered(false)}
         >
-          {/* Render all product photos as stacked crossfade layers */}
-          {imagesList.map((imgSrc, idx) => (
-            <img
-              key={`${imgSrc}-${idx}`}
-              src={imgSrc}
-              alt={`${product.title} - angle ${idx + 1}`}
-              className={`carousel-product-img ${idx === currentImageIndex ? "is-active" : ""}`}
-              loading={idx === 0 && priority ? "eager" : "lazy"}
-              decoding="async"
-            />
-          ))}
+          {/* Stacked crossfade layers. Only the first photo loads up front (as a small
+              thumbnail); the other angles load once the shopper hovers the card. */}
+          {imagesList.map((imgSrc, idx) =>
+            idx === 0 || hasHovered ? (
+              <img
+                key={`${imgSrc}-${idx}`}
+                src={thumbUrl(imgSrc)}
+                alt={`${product.title} - angle ${idx + 1}`}
+                className={`carousel-product-img ${idx === currentImageIndex ? "is-active" : ""}`}
+                loading={idx === 0 && priority ? "eager" : "lazy"}
+                fetchPriority={idx === 0 && priority ? "high" : undefined}
+                decoding="async"
+                onError={(e) => {
+                  // No thumbnail yet (older photo): use the full photo instead.
+                  if (e.currentTarget.src !== imgSrc) e.currentTarget.src = imgSrc;
+                }}
+              />
+            ) : null
+          )}
 
           {/* Interactive photo indicator dots when multiple images exist */}
           {imagesList.length > 1 && (

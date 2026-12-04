@@ -15,6 +15,7 @@ import { trackEvent, toAnalyticsItem } from "../lib/tracking";
 import { productPath } from "../lib/seo";
 import { PINCODE_STORAGE_KEY } from "../components/PincodeCheck";
 import "./Checkout.css";
+import { lookupPincode, matchIndianState } from "../components/PincodeCheck";
 import "./CheckoutBagIssues.css";
 
 const CF_ENV = import.meta.env.VITE_CASHFREE_ENV || "SANDBOX";
@@ -23,7 +24,7 @@ const DEFAULT_COUNTRY = COUNTRY_MAP["IN"]; // India default
 const FORM_STORAGE_KEY = "sr_checkout_details";
 
 const EMPTY_FORM = {
-  email: "", firstName: "", lastName: "", address: "", apartment: "",
+  email: "", fullName: "", firstName: "", lastName: "", address: "", apartment: "",
   city: "", state: "", pincode: "", phone: "",
 };
 
@@ -163,6 +164,13 @@ export default function Checkout() {
     // Restore what was typed this session (blank fields don't erase the above).
     ...Object.fromEntries(Object.entries(saved?.form || {}).filter(([, v]) => v)),
   }));
+  // Older saved forms had separate first/last names.
+  useEffect(() => {
+    if (!formData.fullName && (formData.firstName || formData.lastName)) {
+      setFormData((prev) => ({ ...prev, fullName: `${prev.firstName} ${prev.lastName}`.trim() }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     try {
@@ -182,6 +190,37 @@ export default function Checkout() {
     if (problemLines.length) setMobileSummaryOpen(true);
   }, [problemLines.length]);
   const [paymentMethod, setPaymentMethod] = useState(null);
+  const [pinPlace, setPinPlace] = useState(null); // { city, state } found for the PIN
+
+  // India: look the PIN up and fill City + State (only fields that are empty or were auto-filled).
+  useEffect(() => {
+    const pin = (formData.pincode || "").trim();
+    if (selectedCountry.code !== "IN" || !/^[1-9]\d{5}$/.test(pin)) {
+      setPinPlace(null);
+      return;
+    }
+    let alive = true;
+    lookupPincode(pin).then((r) => {
+      if (!alive) return;
+      if (r.status !== "ok") {
+        setPinPlace(r.status === "invalid" ? { invalid: true } : null);
+        return;
+      }
+      const state = matchIndianState(r.state);
+      setPinPlace({ city: r.district, state });
+      setFormData((prev) => ({
+        ...prev,
+        city: !prev.city || prev.city === pinPlaceRef.current?.city ? r.district : prev.city,
+        state: !prev.state || prev.state === pinPlaceRef.current?.state ? state || prev.state : prev.state,
+      }));
+      setFormErrors((prev) => ({ ...prev, city: "", state: "", pincode: "" }));
+      pinPlaceRef.current = { city: r.district, state };
+    });
+    return () => {
+      alive = false;
+    };
+  }, [formData.pincode, selectedCountry.code]);
+  const pinPlaceRef = useRef(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [formErrors, setFormErrors] = useState({});
@@ -195,8 +234,7 @@ export default function Checkout() {
       case "email":
         if (!v) return "Email is required";
         return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? "" : "Please enter a valid email address";
-      case "firstName": return v ? "" : "First name is required";
-      case "lastName": return v ? "" : "Last name is required";
+      case "fullName": return v.length >= 2 ? "" : "Please enter your full name";
       case "address": return v ? "" : "Address is required";
       case "city": return v ? "" : "City is required";
       case "state": return v ? "" : "State / Province is required";
@@ -218,7 +256,7 @@ export default function Checkout() {
 
   const validateForm = () => {
     const errors = {};
-    ["firstName", "lastName", "address", "city", "state", "pincode", "email", "phone"].forEach((f) => {
+    ["fullName", "address", "pincode", "city", "state", "email", "phone"].forEach((f) => {
       const msg = validateField(f);
       if (msg) errors[f] = msg;
     });
@@ -226,7 +264,13 @@ export default function Checkout() {
   };
 
   const handleChange = (e) => {
-    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+    const { name, value } = e.target;
+    if (name === "fullName") {
+      const parts = value.trim().split(/\s+/);
+      setFormData((prev) => ({ ...prev, fullName: value, firstName: parts[0] || "", lastName: parts.slice(1).join(" ") }));
+    } else {
+      setFormData((prev) => ({ ...prev, [name]: value }));
+    }
     if (formErrors[e.target.name]) {
       setFormErrors((prev) => ({ ...prev, [e.target.name]: "" }));
     }
@@ -257,14 +301,14 @@ export default function Checkout() {
       shipping_tier: isIndia ? "India" : "International",
     });
     setStep("payment");
-    setPaymentMethod(null);
+    setPaymentMethod("online");
     setError("");
   };
 
   // Full phone number = dialCode + local number
   const localPhone = formData.phone.replace(/\D/g, "").replace(/^0/, "");
   const fullPhone = `${dialCode}${localPhone}`;
-  const customerName = `${formData.firstName} ${formData.lastName}`.trim();
+  const customerName = (formData.fullName || `${formData.firstName} ${formData.lastName}`).trim().replace(/\s+/g, " ");
 
   const customerDetails = {
     name: customerName,
@@ -491,20 +535,12 @@ export default function Checkout() {
                 Shipping Address
               </h2>
 
-              {/* Name row */}
-              <div className="form-row">
-                <div className={`form-group ${formErrors.firstName ? "has-error" : ""}`}>
-                  <label htmlFor="co-firstName">First Name</label>
-                  <input id="co-firstName" type="text" autoComplete="given-name"
-                    placeholder="First name" {...fieldProps("firstName")} />
-                  {fieldError("firstName")}
-                </div>
-                <div className={`form-group ${formErrors.lastName ? "has-error" : ""}`}>
-                  <label htmlFor="co-lastName">Last Name</label>
-                  <input id="co-lastName" type="text" autoComplete="family-name"
-                    placeholder="Last name" {...fieldProps("lastName")} />
-                  {fieldError("lastName")}
-                </div>
+              {/* Name */}
+              <div className={`form-group ${formErrors.fullName ? "has-error" : ""}`}>
+                <label htmlFor="co-fullName">Full Name</label>
+                <input id="co-fullName" type="text" autoComplete="name"
+                  placeholder="As it should appear on the parcel" {...fieldProps("fullName")} />
+                {fieldError("fullName")}
               </div>
 
               {/* Country selector */}
@@ -573,8 +609,23 @@ export default function Checkout() {
                   value={formData.apartment} onChange={handleChange} />
               </div>
 
-              {/* City + State + Postcode */}
+              {/* PIN first — for India it fills City and State */}
               <div className="form-row form-row-3">
+                <div className={`form-group ${formErrors.pincode ? "has-error" : ""}`}>
+                  <label htmlFor="co-pincode">
+                    {isIndia ? "PIN Code" : "Postal / ZIP Code"}
+                  </label>
+                  <input id="co-pincode" type="text" autoComplete="postal-code"
+                    inputMode={isIndia ? "numeric" : "text"} maxLength={isIndia ? 6 : 12}
+                    placeholder={isIndia ? "6-digit PIN" : "Postal code"} {...fieldProps("pincode")} />
+                  {fieldError("pincode")}
+                  {isIndia && pinPlace?.city && !formErrors.pincode && (
+                    <span className="pin-place">✓ {pinPlace.city}{pinPlace.state ? `, ${pinPlace.state}` : ""}</span>
+                  )}
+                  {isIndia && pinPlace?.invalid && !formErrors.pincode && (
+                    <span className="field-error">We couldn't find this PIN — please check it.</span>
+                  )}
+                </div>
                 <div className={`form-group ${formErrors.city ? "has-error" : ""}`}>
                   <label htmlFor="co-city">City</label>
                   <input id="co-city" type="text" autoComplete="address-level2"
@@ -606,15 +657,6 @@ export default function Checkout() {
                   {fieldError("state")}
                 </div>
 
-                <div className={`form-group ${formErrors.pincode ? "has-error" : ""}`}>
-                  <label htmlFor="co-pincode">
-                    {isIndia ? "PIN Code" : "Postal / ZIP Code"}
-                  </label>
-                  <input id="co-pincode" type="text" autoComplete="postal-code"
-                    inputMode={isIndia ? "numeric" : "text"} maxLength={isIndia ? 6 : 12}
-                    placeholder={isIndia ? "6-digit PIN" : "Postal code"} {...fieldProps("pincode")} />
-                  {fieldError("pincode")}
-                </div>
               </div>
 
               {/* International shipping note */}

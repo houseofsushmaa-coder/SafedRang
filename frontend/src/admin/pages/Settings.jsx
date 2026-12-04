@@ -4,6 +4,7 @@ import { Save, CheckCircle2, Mail, Send } from "lucide-react";
 import toast from "react-hot-toast";
 import { adminService, EMAIL_EVENTS } from "../adminService";
 import { Notice, Section } from "../components/AdminUI";
+import PhotoSpeedTool from "../components/PhotoSpeedTool";
 import "./AdminPages.css";
 import "./Settings.css";
 
@@ -273,6 +274,8 @@ export default function Settings() {
               </button>
             </div>
           </Section>
+
+          <PhotoSpeedTool />
 
           <Notice>
             Analytics and ad pixels are set up in <Link className="aui-link" to="/admin/settings/tracking">Tracking &amp; Pixels</Link>.

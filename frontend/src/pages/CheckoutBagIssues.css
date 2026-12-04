@@ -168,3 +168,12 @@
   color: var(--color-deep-wine);
   font-weight: 700;
 }
+
+/* PIN → city/state confirmation */
+.pin-place {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #2e7d4f;
+}

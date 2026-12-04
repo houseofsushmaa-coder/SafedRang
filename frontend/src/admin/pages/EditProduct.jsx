@@ -4,7 +4,7 @@ import { useProducts } from "../../context/ProductContext";
 import { adminService } from "../adminService";
 import { supabase } from "../../lib/supabase";
 import toast from "react-hot-toast";
-import { optimizeImageForUpload } from "../../utils/imageOptimizer";
+import { optimizeImageForUpload, compressImage, FULL_PHOTO, THUMB_PHOTO } from "../../utils/imageOptimizer";
 import {
   DETAIL_FIELDS,
   emptyDetails,
@@ -259,10 +259,15 @@ const EditProduct = () => {
 
   // Upload a single file to Supabase Storage with in-browser optimization and retry
   const uploadToStorage = async (rawFile, retries = 2) => {
-    // 1. Optimize image in-browser: downscales oversized images, ensures <1MB, removes all size limit failures
+    // 1. In-browser: a 1600px photo (~150–300 KB) for the product page and a 640px
+    //    thumbnail for the shop grid, both JPEG. Falls back to the original file.
     let file = rawFile;
+    let thumb = null;
     try {
-      file = await optimizeImageForUpload(rawFile, 2400, 0.90);
+      const full = await compressImage(rawFile, FULL_PHOTO);
+      if (full) file = new File([full], (rawFile.name || "image").replace(/\.[^/.]+$/, "") + ".jpg", { type: "image/jpeg" });
+      else file = await optimizeImageForUpload(rawFile, 2400, 0.9);
+      thumb = await compressImage(full || rawFile, THUMB_PHOTO);
     } catch (e) {
       console.warn("Client-side image optimization skipped/failed, uploading original:", e);
       file = rawFile;
@@ -296,6 +301,14 @@ const EditProduct = () => {
 
         if (!data?.publicUrl) {
           throw new Error("Unable to retrieve public image URL from storage.");
+        }
+
+        // Shop-grid thumbnail (thumbs/<same file name>). Optional: cards fall back to the full photo.
+        if (thumb) {
+          await supabase.storage
+            .from("product-images")
+            .upload(`thumbs/${fileName}`, thumb, { upsert: true, contentType: "image/jpeg", cacheControl: "31536000" })
+            .catch(() => {});
         }
 
         return data.publicUrl;

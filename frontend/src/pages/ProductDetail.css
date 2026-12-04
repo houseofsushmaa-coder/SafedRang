@@ -853,3 +853,69 @@
 .pincode-input-group input {
   min-width: 0;
 }
+
+/* Reassurance block under Add to Bag */
+.pdp-trust {
+  margin: 18px 0 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-ivory-deep, #e8dfd0);
+  border-radius: 6px;
+  background: #fffdf9;
+}
+
+.pdp-trust ul {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pdp-trust li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--color-dark-charcoal);
+}
+
+.pdp-trust li svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--color-antique-gold);
+}
+
+.pdp-trust li strong {
+  font-weight: 600;
+}
+
+.pdp-trust-whatsapp {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid #b7e1c4;
+  border-radius: 6px;
+  background: #f1faf4;
+  color: #155d33;
+  text-decoration: none;
+  font-size: 0.84rem;
+  line-height: 1.35;
+}
+
+.pdp-trust-whatsapp:hover {
+  background: #e6f6ec;
+}
+
+.pdp-trust-whatsapp svg {
+  flex-shrink: 0;
+  color: #25a35a;
+}
+
+.pdp-trust-whatsapp small {
+  display: block;
+  font-size: 0.74rem;
+  color: #3c7a55;
+}

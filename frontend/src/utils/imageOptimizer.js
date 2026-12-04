@@ -116,3 +116,49 @@ export async function optimizeImageForUpload(file, maxDimension = 2400, quality 
   });
 }
 
+
+// ── Storefront sizes ──────────────────────────────────────────────────────
+// Product photos are shown at most ~700px wide on the product page and ~250px
+// in the shop grid, so we store a 1600px "full" photo and a 640px thumbnail.
+export const FULL_PHOTO = { maxDimension: 1600, quality: 0.82 };
+export const THUMB_PHOTO = { maxDimension: 640, quality: 0.76 };
+
+/**
+ * Always re-encodes an image (File/Blob) as JPEG within maxDimension.
+ * Resolves to a Blob, or null if the browser can't decode it.
+ */
+export function compressImage(blob, { maxDimension, quality }) {
+  return new Promise((resolve) => {
+    if (typeof document === "undefined" || !blob) return resolve(null);
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      try {
+        let w = img.naturalWidth;
+        let h = img.naturalHeight;
+        const scale = Math.min(1, maxDimension / Math.max(w, h));
+        w = Math.round(w * scale);
+        h = Math.round(h * scale);
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return resolve(null);
+        ctx.fillStyle = "#ffffff"; // transparent PNGs get a white background in JPEG
+        ctx.fillRect(0, 0, w, h);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(img, 0, 0, w, h);
+        canvas.toBlob((out) => resolve(out || null), "image/jpeg", quality);
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(null);
+    };
+    img.src = url;
+  });
+}

@@ -32,7 +32,7 @@ export const matchIndianState = (name) => {
 };
 
 /** Looks a PIN up in India Post's public directory. */
-async function lookupPincode(pin) {
+export async function lookupPincode(pin) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 6000);
   try {

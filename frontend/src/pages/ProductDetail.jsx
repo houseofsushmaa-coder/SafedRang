@@ -18,6 +18,7 @@ import { trackEvent, toAnalyticsItem } from "../lib/tracking";
 import { DETAIL_FIELDS, getDetailRows, parseDescription } from "../utils/productDetails";
 import PincodeCheck from "../components/PincodeCheck";
 import { applyHead, productPath, productSeo } from "../lib/seo";
+import { thumbUrl } from "../utils/imageUrls";
 import "./ProductDetail.css";
 
 // Product descriptions are admin-authored plain text (sometimes with simple
@@ -270,7 +271,11 @@ export default function ProductDetail() {
             {imagesList.map((img, index) => (
               <img
                 key={index}
-                src={img}
+                src={thumbUrl(img)}
+                onError={(e) => {
+                  if (e.currentTarget.src !== img) e.currentTarget.src = img;
+                }}
+                loading="lazy"
                 alt={`Thumbnail ${index + 1}`}
                 className={activeImage === img ? "active" : ""}
                 onClick={() => setActiveImage(img)}
@@ -508,7 +513,7 @@ export default function ProductDetail() {
                   ? (product.stockStatus === "Sold Out" ? "SOLD OUT" : "OUT OF STOCK")
                   : isVariable && !selectedSize
                   ? `SELECT ${(product.attributeName || "SIZE").toUpperCase()}`
-                  : "ADD TO CART"}
+                  : "ADD TO BAG"}
               </button>
               {!isOutOfStock && (
                 <button
@@ -519,6 +524,39 @@ export default function ProductDetail() {
                   BUY IT NOW
                 </button>
               )}
+            </div>
+          )}
+
+          {/* Reassurance right where the decision is made */}
+          {!product.isArchived && (
+            <div className="pdp-trust">
+              <ul>
+                <li>
+                  <ShieldCheck size={16} />
+                  <span><strong>Authentic handcraft</strong> — made by karigars in our Lucknow atelier</span>
+                </li>
+                <li>
+                  <Truck size={16} />
+                  <span><strong>Free shipping</strong> on online payment · Cash on Delivery available in India</span>
+                </li>
+                <li>
+                  <RefreshCw size={16} />
+                  <span><strong>Arrived damaged?</strong> We exchange it — just record a 360° unboxing video</span>
+                </li>
+              </ul>
+              <a
+                className="pdp-trust-whatsapp"
+                href={whatsappEnquiryUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => trackEvent("whatsapp_click", { context: "product_trust", item_id: product.id })}
+              >
+                <MessageCircle size={17} />
+                <span>
+                  Questions before you buy? <strong>Chat with us on WhatsApp</strong>
+                  <small>Ask for more photos, drape or fabric details</small>
+                </span>
+              </a>
             </div>
           )}
 
@@ -533,15 +571,6 @@ export default function ProductDetail() {
               <li>Free shipping with online payment (UPI, cards, netbanking). Cash on Delivery available in India for a small handling fee.</li>
               <li>International shipping: 7–12 business days after dispatch.</li>
             </ul>
-            <a
-              className="pdp-whatsapp-enquiry"
-              href={whatsappEnquiryUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => trackEvent("whatsapp_click", { context: "product", item_id: product.id })}
-            >
-              <MessageCircle size={16} /> Ask about this piece on WhatsApp
-            </a>
           </div>
 
           <div
